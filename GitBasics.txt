@@ -1,0 +1,229 @@
+
+repo in ELN :
+
+eln-clientsite - Angular
+eln-configuraion - devops /sre
+eln-coreservices - microservices
+eln-devops - pipelines/help chart
+eln-performance-eng. - testing
+eln-shared - shared libaries
+instrument-integration
+
+reop -> branches -> release ->  date E2024.12.0(main)
+
+patching branch below E2024.12.0
+
+branch/naming_covention
+
+
+downstream changes to upsttram changes done by lead/main memebers
+
+1.main branch : whatever is in main already relased to user
+only tested and approved code goes here
+release tagged like v0.1,v0.2
+
+we should not develop directly on main
+
+
+2.Develop Branch : where active development happens
+
+All features come back here or we can think these as integration branch
+
+developers merge features branches to Develop.
+
+3.Feature branches(New work)
+
+created when new feature starts
+
+like feature/login-page,feature/add-report
+
+it comes from develop and goes back to develop after completion
+
+
+4.Release Branch(preparing for release)
+
+created when team decides (this version is ready)
+used for testing,bug fixes,any version changes
+
+naming : release/R2025.06
+
+and must be merged back to develop 
+no squash commit
+Use merge
+
+5.Hotfix branch(Emergency fix)
+
+used when production has critical bug
+
+created from main,after fix merge back main + develop and active releases
+
+main -> hotfix -> main + develop
+
+
+FEATURE FLAG :on/off switch for a feature
+You write code for a feature
+But you don’t want users to see it yet
+So you hide it behind a flag
+
+Why?
+Feature not ready
+Feature planned for future release
+Need to test internally
+
+
+COMMIT : Saved Changes
+Commits are the building blocks of Git history
+Each commit has code changes, has a message, has an ID(hash)
+
+Merge : joining two branches
+
+example feature/login -> develop (means bring login feature code into develop branch)
+
+Squash Commit : merge many commits into one.
+
+Before squash: 
+commit 1: fix typo
+commit 2: fix typo again
+commit 3: final fix
+
+After squash:
+commit: Fix typo
+
+why avoid using squash : commit history is lost,already merged commits appear agin in new PRs and causes confusion
+
+that's why we use merge , avoid sqyuash commit.
+
+
+UPSTREAM ANS DOWNSTREAM
+
+branch where code comes from called upstram
+branch where code goes from called downstram
+
+release = upstram
+dev = downstram
+
+
+Patching(hotfix/fix in production) same as hotfix
+
+main -> hotfix/patch ->main+ dev + active release
+Patch must be merged everywhere, otherwise bug returns later
+
+
+DEV AND RELEASE 
+
+Dev : work-in-progress branch
+Devlopers add new feature , code may be unstable
+
+Release : almost ready for production branch
+
+why almost ? only aloowed  for bug fixes,minor changes,final testing
+
+what is not allowed : new feature, major changes.
+
+Any fix done in release ,must go back to dev
+So dev doesn’t miss fixes, So bug doesn’t return later
+
+Commit      → Save change
+Feature     → New work
+FeatureFlag → Hide/show feature
+Merge       → Join branches
+Cherry-pick → Pick one commit
+Patch       → Fix prod bug
+Upstream    → Source branch
+Downstream  → Target branch
+Squash      → Combine commits (avoid)
+Back merge  → Release → Dev
+
+
+CHERRY-PICK
+A bug fix was already merged into a release branch
+
+releases/E2025.09.0
+
+Now the same fix must go into dev
+
+But we don’t want all release changes
+
+So we cherry-pick only that fix
+
+
+step 1 : Checkout dev and create a new branch
+git checkout dev  : switch to dev branch
+git pull origin dev :make sure dev is upto date
+git checkout -b branch/navigating-activities-prompts-on-dev :creates temporary working branch,
+
+Why not work directly on dev?
+Because:
+
+PRs are required
+
+Safer review process
+
+Clean history
+
+step 2 : Find the merge commit in release branch
+
+git log origin/releases/E2025.09.0 --oneline
+
+What you are looking for:
+
+b8a7ec388 Merge pull request 113920 from feature/issue_fix_navigating_activities_prompts
+
+This commit represents:
+
+The entire PR
+
+Already merged into release
+
+step 3 : Cherry-pick the merge commit
+
+git cherry-pick -m 1 b8a7ec388
+
+This is a merge commit
+
+Git needs to know which parent is main
+
+-m 1 = “use the release branch as base”
+
+“Apply only the changes introduced by the PR”
+
+step 4 :resolve conflicts 
+open conflicted files, fix code manullay,yhen run
+
+git add .
+git cherry-pick --continue
+
+If something goes badly wrong:
+git cherry-pick --abort
+
+
+step 5: Push your branch
+
+git push origin branch/navigating-activities-prompts-on-dev
+
+Meaning:
+
+Upload your cherry-picked changes to remote
+
+Ready for PR
+
+
+step 6: Create Pull Request (PR)
+
+Source branch:
+branch/navigating-activities-prompts-on-dev
+
+Target branch:dev
+
+
+
+
+
+
+
+
+
+
+
+
+

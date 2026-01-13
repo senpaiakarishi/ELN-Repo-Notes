@@ -1,0 +1,222 @@
+CommandHandlerFactory
+command validators
+ExperimentDataValue
+Bookshelf Domain(Events,EventTypes)
+Domain Events
+
+
+1.commandHandlerFactory
+the place where action is executed
+
+command :i want to do something(command is a request to change the system)
+eg: AddSampleTestCommand (add sampleTest to an Experiment)
+command cotains data,does not contain business logic
+
+commandHandler : i know how to do it
+command.Excuate() : Bad Design
+
+Command -> commandHandler -> Domain -> Event.
+
+eg:SampleTestCommandHandler recevies
+
+AddSampleTestCommand(command),valiades it,creates a domain Event, publishes that Event,return response
+
+public class SampleTestCommandHandler
+ : BaseExperimentCommandHandler<
+     AddSampleTestCommand,
+     SampleTestAddedResponse,
+     SampleTestAddedEvent>
+The Handler handles AddsampleTestCommand, publishes SampletestaddedEvent,return reponse sampletestresponse.
+
+//Event :An event is a fact, not an action. or Event records the fact
+
+Why Events are Immutable
+
+Because:
+
+History should not change
+Needed for audit
+Needed for debugging
+Needed for replay
+
+protected override Task<SampleTestAddedEvent?>
+CreateEventAsync(AddSampleTestCommand command)
+{
+    return Task.FromResult(
+        new SampleTestAddedEvent(command)
+    );
+}
+ convert command to domain event (also event will be in past tense)
+//response
+
+protected override async Task<SampleTestAddedResponse>
+PublishEventAsync(SampleTestAddedEvent @event)
+{
+    await _dataRecordService.EnqueueEvents(
+        @event.EventContext.ItemId,
+        records: new[] { @event },
+        _repository.GetEventStoreSettings()
+    );
+
+    await Mediator.Publish(@event);
+
+    return new SampleTestAddedResponse(@event);
+}
+store event, publish it to system, return response This is event-driven architecture
+
+
+Aduit :tracks complete records important action in system
+
+when user add a sample test this event becomes audit record
+
+
+snapshot :Your phone battery is at 80%
+You take a screenshot 📸
+Later battery becomes 40%
+That screenshot = snapshot of battery at that time
+
+In event-driven systems (like ELN):
+System state is built from events
+Over time, there can be thousands of events
+Replaying all events every time is slow
+Snapshot helps with performance
+
+Command Validator : a gatekeeper that checks input before any real work starts
+
+If invalid → stop immediately
+If  valid → continue to CommandHandler
+
+API Request
+   ↓
+Command (data)
+   ↓
+Command Validator  ✅/❌
+   ↓
+CommandHandler
+   ↓
+Event
+
+eg: AddAliquotCommand
+
+SampleId is present
+AliquotTests is not empty
+ActivityInputReference is not null
+
+ExperimentDataValue :a safe wrapper for data entered by the user
+It represents any value a user enters in ELN, such as:
+Text,Number,HTML,Array of values,Instrument reading
+Instead of passing raw data, ELN wraps it in a structured object.
+
+
+ExperimentDataValue represents validated user-entered data in the Data Entry layer. It acts as a view model that ensures correct structure, type, and metadata before converting data into domain-safe value objects, preventing invalid data from entering the core system.
+
+
+BookShelf Domain : the core business model of ELN
+
+This is where ELN defines:
+What things exist (Experiment, Sample, Test, Value)
+What changes are important
+What events are officially recognized
+
+What are Events in Bookshelf Domain?
+Domain Event = a business fact that already happened
+
+What are EventTypes? EventType = category or name of an event
+S
+eg :ExperimentEventType.SampleTestChanged
+
+The Bookshelf Domain contains the core business concepts of ELN, including domain events and event types. These events represent immutable business facts and are shared across services. The Data Entry Service uses these domain events to record validated user input while keeping business rules and validation logic separate from processing logic.
+
+Domain Events :a business fact that happened inside ELN
+
+Domain events are used for:
+
+Aggregation (build state)
+Audit (who did what)
+Workflow transitions
+Internal collaborators
+They are the source of truth
+
+Integration Events(Between Services)
+a message sent to other system
+
+Examples:
+ExperimentCompletedIntegrationEvent
+ActivityDetailAddedIntegrationEvent
+
+These are:
+Published to Azure Service Bus
+Consumed by other microservices
+
+signalR Notifications (to UI)
+SignalR = real-time updates to the UI
+Examples:
+Refresh a row
+Show “data updated”
+Notify user instantly
+
+SignalR is NOT:
+
+Business logic
+Audit
+Integration
+
+It’s only for user experience
+
+Gotcha : Handle connection loss gracefully
+
+Because:
+Browser refresh
+Network drop
+User switches tabs
+SignalR must be best-effort, not critical.
+
+Command
+ ↓
+CommandHandler
+ ↓
+Domain Event   (business truth)
+ ↓
+ ├─ Audit / Workflow / Aggregation
+ ├─ Integration Event → Service Bus → Other Services
+ └─ SignalR Notification → UI
+
+Integration :Connecting different systems so they can talk to each other
+
+Your project:
+Employee Service
+Notification Service
+Audit Service
+
+Integration Event: A message sent to other systems to tell them something happened,
+It is used between different services, not inside one service
+
+Service Bus : A message highway that carries events between services
+User → Employee Service
+     → saves allow in DB
+     → publishes Integration Event
+     → Service Bus
+     → Other services react
+
+
+Collaborators :A collaborator is a helper your code talks to.
+
+
+CommandHandler → collaborates with Repository
+Repository → collaborates with Database
+Domain → collaborates with Domain Events
+
+
+How this connects to the Cosmos Schema slide
+What actually goes into Cosmos DB?
+
+Stored in Cosmos:
+Domain Events
+Data Records
+Activities
+Event Context
+Experiment history
+
+NOT stored:
+SignalR messages
+UI notifications

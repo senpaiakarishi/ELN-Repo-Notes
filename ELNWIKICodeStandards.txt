@@ -1,0 +1,44 @@
+what is Devops (cams) :Devlopers + Operations working together
+
+so they can built software faster,Released safely
+
+Befor Devops : Dev wrote code, Ops team deployed it
+if something goes wrong dev blames Ops, Ops blames dev
+so Releases were slow and risky
+
+After Devops where dev + QA + Ops work together
+same goal deliver value to users
+
+Culture,Automation,measuring,sharing
+
+1.culture (Dev + QA + Ops + Support work as one team
+Devlopers talks directly with ops before release
+
+
+2.Automation : Avoid manual steps,Less human error , faster delivery
+
+3.Measurement : Measure everything that matters
+
+like how often do we deploy
+how fast do bugs get fixed
+
+if you dont measure, you cant improve
+
+4.sharing : share knowledge,no blaming people
+
+
+UBIQUITOUS LANGUAGE like DDD
+
+Split :when word is unclear
+
+where business termology is not specific enough
+
+Business says : status
+
+but Actually Mean : sampleStatus,ReportStatus,PaymentStatus
+
+so split into clear terms
+
+Lump : when too many words mean same thing
+Example : client,customer,Account
+if Business treats them them the same use one word only.

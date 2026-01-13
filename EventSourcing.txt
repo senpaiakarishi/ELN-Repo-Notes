@@ -1,0 +1,156 @@
+Event Sourcing : means we do not store latest data directly, we store every change as an event
+
+ex:
+
+ExperimentCreated
+CellValueChanged → 10
+CellValueChanged → 20
+CellValueChanged → 25
+
+Nothing is deleted
+Nothing is updated
+Only new events are added
+
+
+for Business people thinks in terms of record
+for us Developer thinks it as events
+
+Data Record = Event.
+
+1.Event are immutable : if something get changes , add new event
+
+2.Events are names in past tense:  CellChangedEvent
+
+3.Events focus on business :We store what the business cares about, not technical noise.
+
+4.Event have exact time (microsecond accuracy)
+
+Cosmos DB _ts is not enough, so event time is stored explicitly
+
+5.Event are stored in order
+
+1 → ExperimentCreated
+2 → CellChanged
+3 → ExperimentStarted
+
+Order is critical
+Replay them in same order to rebuild state
+
+6.Event are add only means : no update, no delete, just insert new element
+
+1.Event : a single change recorded on system
+
+2.Projection : replaying event to calculate curent state,Projection is usually in memory
+
+3.snapshot : A saved projection (cached current state)
+
+Why?
+
+Replaying 1,000 events is slow
+Snapshot saves time
+
+So system:
+Loads snapshot
+Replays only latest events
+
+
+A Snapshot is a saved version of the latest state, created by replaying events once.
+
+why use Queue-Based Snapshot Generation:
+There can be thousands of experiments
+Snapshot generation is heavy work
+We don’t want to block users or API
+
+Timer Function
+   ↓
+Service Bus Queue
+   ↓
+Queue Function
+   ↓
+Replay Events
+   ↓
+Create Snapshot
+   ↓
+Save to Cosmos DB
+
+STEP 1: Timer-Based Function (Snapshot Trigger):
+
+what it does : runs on schedule,finds which exper. needs snapshot,send their IDs to service bus queue
+
+[FunctionName("ExperimentSnapshotTimerFunction")]
+public async Task Run([TimerTrigger(...)] TimerInfo myTimer)
+{
+    await _dataRecordProcessService
+        .EventSourcedSnapshotter
+        .QueueSnapshotPendingIdCollection();
+}
+
+“Hey system, find experiments that need snapshot and put them in queue.”
+
+step2 : what goes into the queue?
+
+{
+  "id": "experiment-123"
+}
+
+or
+{
+  "LastProcessedTime": 1758867601
+}
+
+
+STEP 3: Queue-Based Function (Snapshot Processor)
+
+What it does
+
+Listens to the queue
+Picks one message at a time
+Generates snapshot for that experimen
+
+[ServiceBusTrigger("snapshot-queue")]  (Function runs only when message arrives)
+
+STEP 4: Rehydrate Aggregate
+
+meaning of Rehydrate : Rebuild current state by replaying event
+
+var newRecords = FetchEvents(itemId, lastProcessedTime);
+aggregate.Catchup(newRecords);
+
+
+Load existing snapshot (if any)
+Get new events
+Apply events one by one
+Reach latest state
+
+STEP 5: Persist Snapshot
+
+await AddOrUpdateSnapshots(...)
+snapshot is saved in CosmosDB
+
+Next time → load snapshot
+Replay only few new events
+
+STEP 6: Error Handling
+
+If something fails:
+
+Message is not lost
+Goes to Dead Letter Queue (DLQ)
+
+
+Blob-backed Events
+
+In Event sourcing  : Every change is stored as an Event
+Event should be small(ideally < 10kb)
+But sometimes…
+An event contains BIG data (JSON, tables, recipes, blobs, etc.)
+ Storing big data directly inside the event store is bad
+ So we store big content in Blob Storage
+ And store only a reference inside the event
+
+its called Blob backed Events
+
+
+
+
+
